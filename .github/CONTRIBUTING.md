@@ -7,7 +7,8 @@ PromSearch는 프롬프트 마켓플레이스/커뮤니티 서비스의 API 서�
 
 ## 브랜치 전략
 
-- 기본 브랜치: `main`
+- 기본 브랜치: `develop`
+- 배포 브랜치: `prod`
 - 기능 브랜치: `feat/#{issue-number}-{short-description}`
 - 버그 수정 브랜치: `fix/#{issue-number}-{short-description}`
 - 문서/설정 브랜치: `docs/#{issue-number}-{short-description}`, `chore/#{issue-number}-{short-description}`

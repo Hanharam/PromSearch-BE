@@ -23,8 +23,8 @@ jobs:
         env:
           BRANCH_NAME: ${{ github.head_ref }}
         run: |
-          if [[ "$BRANCH_NAME" == "main" || "$BRANCH_NAME" == "develop" ]]; then
-            echo "main/develop 브랜치는 네이밍 검사를 건너뜁니다."
+          if [[ "$BRANCH_NAME" == "prod" || "$BRANCH_NAME" == "develop" ]]; then
+            echo "prod/develop 브랜치는 네이밍 검사를 건너뜁니다."
             exit 0
           fi
           
