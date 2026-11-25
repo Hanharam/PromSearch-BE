@@ -1,5 +1,6 @@
 package com.promsearch.prompt.application.usecase.dto;
 
+import java.io.Serializable;
 import java.util.List;
 
 public record HomePromptListInfo(
@@ -8,5 +9,5 @@ public record HomePromptListInfo(
         int size,
         long totalElements,
         boolean hasNext
-) {
+) implements Serializable {
 }

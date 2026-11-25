@@ -2,6 +2,7 @@ package com.promsearch.prompt.application.usecase.dto;
 
 import com.promsearch.prompt.domain.enums.PromptContentType;
 import com.promsearch.prompt.domain.enums.PromptOutputType;
+import java.io.Serializable;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,5 +18,5 @@ public record HomePromptSummaryInfo(
         HomePromptViewerInteractionInfo viewerInteraction,
         List<HomePromptTagInfo> tags,
         Instant createdAt
-) {
+) implements Serializable {
 }

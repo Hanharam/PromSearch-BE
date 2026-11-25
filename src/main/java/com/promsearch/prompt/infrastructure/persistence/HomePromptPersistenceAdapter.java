@@ -95,16 +95,29 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
 
     private HomePromptListInfo listByQuery(HomePromptListQuery query) {
         String filters = buildFilters(query);
+        String fromClause = query.sort() == HomePromptSort.POPULAR
+                ? """
+                  from PostJpaEntity p
+                  join p.statistics s,
+                       UserJpaEntity u
+                  where
+                  """
+                : """
+                  from PostJpaEntity p
+                  left join p.statistics s,
+                       UserJpaEntity u
+                  where
+                  """;
         /*
          * 목록 조회와 count 조회가 같은 필터 문자열과 같은 파라미터를 공유합니다.
          * 한쪽만 조건이 바뀌어 페이지 정보(totalElements, hasNext)가 실제 목록과 어긋나는 일을 막기 위한 구조입니다.
+         * ACTIVE 프롬프트는 생성 시 통계가 함께 만들어지므로 인기순에서는 inner join을 사용합니다.
+         * 이렇게 해야 PostgreSQL이 like_count 인덱스에서 상위 행부터 읽고 LIMIT에서 일찍 멈출 수 있습니다.
          */
-        TypedQuery<Object[]> contentQuery = entityManager.createQuery(CARD_SELECT + """
-                        from PostJpaEntity p
-                        left join p.statistics s,
-                             UserJpaEntity u
-                        where
-                        """ + PUBLIC_HOME_FILTER + filters + orderBy(query.sort()), Object[].class);
+        TypedQuery<Object[]> contentQuery = entityManager.createQuery(
+                CARD_SELECT + fromClause + PUBLIC_HOME_FILTER + filters + orderBy(query.sort()),
+                Object[].class
+        );
         applyParameters(contentQuery, query);
 
         List<PromptCardRow> rows = contentQuery
@@ -200,7 +213,7 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
              * createdAt과 id를 보조 정렬로 둬 같은 좋아요 수에서도 페이지 결과가 흔들리지 않게 합니다.
              */
             return """
-                    order by coalesce(s.likeCount, 0) desc, p.createdAt desc, p.id desc
+                    order by s.likeCount desc, p.createdAt desc, p.id desc
                     """;
         }
         return """

@@ -16,6 +16,21 @@ server:
 spring:
   application:
     name: promsearch
+  cache:
+    # 기본값은 비활성화해 Redis가 없는 로컬·테스트 환경에서도 애플리케이션이 동일하게 기동한다.
+    # 인기 목록 캐시 성능 실험 또는 운영 적용 시 SPRING_CACHE_TYPE=redis로 명시적으로 활성화한다.
+    type: ${SPRING_CACHE_TYPE:none}
+    cache-names: homePopularPrompts
+    redis:
+      time-to-live: ${POPULAR_PROMPT_CACHE_TTL:60s}
+      cache-null-values: false
+      use-key-prefix: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
+      timeout: ${REDIS_TIMEOUT:1s}
   lifecycle:
     # 현재 Docker stop 기본 유예 시간(10초) 안에 종료되도록 둔다.
     timeout-per-shutdown-phase: ${SPRING_LIFECYCLE_SHUTDOWN_TIMEOUT:9s}
@@ -54,6 +69,12 @@ spring:
     enabled: ${SPRING_FLYWAY_ENABLED:false}
     baseline-on-migrate: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:false}
     out-of-order: ${SPRING_FLYWAY_OUT_OF_ORDER:false}
+
+promsearch:
+  cache:
+    home-popular-prompts:
+      # 동일한 시점에 여러 인기 목록 키가 만료되어 DB 조회가 몰리는 현상을 줄인다.
+      ttl-jitter: ${POPULAR_PROMPT_CACHE_TTL_JITTER:10s}
 
 springdoc:
   api-docs:

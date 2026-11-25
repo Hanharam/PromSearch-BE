@@ -1,4 +1,6 @@
 spring:
+  cache:
+    type: none
   jackson:
     time-zone: Asia/Seoul
   jpa:

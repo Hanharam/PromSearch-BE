@@ -13,6 +13,7 @@ import com.promsearch.prompt.application.usecase.dto.MyPromptPageInfo;
 import com.promsearch.prompt.application.usecase.dto.MyPromptSummaryInfo;
 import com.promsearch.prompt.application.usecase.dto.PromptInsightInfo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,10 +40,16 @@ public class PromptQueryService implements ListHomePromptsUseCase, ListMyPrompts
     }
 
     @Override
+    @Cacheable(
+            cacheNames = "homePopularPrompts",
+            key = "'v1:' + #query.page() + ':' + #query.size()",
+            condition = "#query.viewerUserId() == null"
+    )
     public HomePromptListInfo listPopularPrompts(HomePromptListQuery query) {
         /*
          * 5주차 회의록 기준으로 인기 목록은 북마크가 아니라 좋아요 기반 정렬입니다.
          * 실제 정렬 조건은 조회 성능과 페이지네이션 안정성을 위해 persistence adapter에서 고정합니다.
+         * 비회원 응답만 캐시해 사용자별 liked/bookmarked 정보가 다른 사용자에게 재사용되지 않게 합니다.
          */
         return homePromptReader.listPopularPrompts(query);
     }
