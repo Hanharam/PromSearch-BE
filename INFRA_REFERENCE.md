@@ -21,18 +21,18 @@ GitHub Actions ── build & push ──▶ Docker Hub ── pull ──▶ EC
 
 ### `ci.yml` — 검증
 
-- 트리거: `develop`, `main` 대상 `push` / `pull_request`
-- `feature/*` → `develop` PR, `develop` → `main` PR 모두 여기서 빌드 + 테스트(`./gradlew build`)와 Docker 이미지 빌드를 수행합니다.
+- 트리거: `develop`, `prod` 대상 `push` / `pull_request`
+- `feature/*` → `develop` PR, `develop` → `prod` PR 모두 여기서 빌드 + 테스트(`./gradlew build`)와 Docker 이미지 빌드를 수행합니다.
 - 이 워크플로우는 배포를 하지 않습니다. 실패해도 재시도가 자유로워야 하므로 알림도 없습니다.
 - 동일 브랜치의 이전 CI는 취소하고 최신 커밋만 검증하며, Gradle 의존성 캐시를 사용합니다.
 
 ### `deploy.yml` — 배포
 
-- 트리거: `workflow_run` (`ci.yml`의 실행 완료 이벤트), `branches: [main]`으로 제한
-- CI 실행 이벤트가 `push`이고, 대상 브랜치가 `main`이며, 실행 결과가 `success`일 때만 실제로 동작합니다.
+- 트리거: `workflow_run` (`ci.yml`의 실행 완료 이벤트), `branches: [prod]`으로 제한
+- CI 실행 이벤트가 `push`이고, 대상 브랜치가 `prod`이며, 실행 결과가 `success`일 때만 실제로 동작합니다.
   - `develop`에서 CI가 성공해도 이 조건에서 걸러져 배포로 이어지지 않습니다.
-  - `main`에서 CI가 실패하면 이 워크플로우 자체는 실행되지만 `build-and-push` job이 스킵됩니다.
-- 체크아웃 시 `ref: ${{ github.event.workflow_run.head_sha }}`를 사용합니다. `main`의 최신 tip이 아니라 **CI가 실제로 검증한 커밋**을 그대로 배포하기 위함입니다 (CI 종료 시점과 배포 시작 시점 사이에 `main`이 더 앞서가는 레이스 컨디션을 방지).
+  - `prod`에서 CI가 실패하면 이 워크플로우 자체는 실행되지만 `build-and-push` job이 스킵됩니다.
+- 체크아웃 시 `ref: ${{ github.event.workflow_run.head_sha }}`를 사용합니다. `prod`의 최신 tip이 아니라 **CI가 실제로 검증한 커밋**을 그대로 배포하기 위함입니다 (CI 종료 시점과 배포 시작 시점 사이에 `prod`가 더 앞서가는 레이스 컨디션을 방지).
 - 이미지는 `latest`와 커밋 SHA 두 개 태그로 Docker Hub에 push됩니다. SHA 태그는 롤백 시 특정 커밋의 이미지를 지정해서 재배포할 수 있게 해줍니다.
 - EC2에서는 SSH로 접속해 기존 API/Worker 컨테이너를 내리고 같은 이미지로 재기동합니다.
   - API는 기본 `api.jar`, Worker는 명시한 `worker.jar`를 실행합니다.
@@ -105,7 +105,7 @@ proxy_set_header X-Forwarded-Port $server_port;
 | --- | --- | --- |
 | `feature/*`, `fix/*` 등 작업 브랜치 | PR 생성 시 실행 (base: `develop`) | 없음 |
 | `develop` | push/PR 시 실행 | 없음 (검증 전용) |
-| `main` | push/PR 시 실행 | CI 성공 시 자동 배포 |
+| `prod` | push/PR 시 실행 | CI 성공 시 자동 배포 |
 
 ## 로컬에서 배포 파이프라인 확인하기
 
@@ -120,7 +120,7 @@ Actions 탭에서 워크플로우 로그를 직접 볼 수 없는 상황이라�
 
 ## 트러블슈팅
 
-- **`main`에 push했는데 Deploy가 안 도는 경우**: Actions 탭에서 `CI` 워크플로우 실행이 `main`을 대상으로 성공(`success`)했는지 먼저 확인합니다. `develop`에서의 성공은 배포를 트리거하지 않습니다.
+- **`prod`에 push했는데 Deploy가 안 도는 경우**: Actions 탭에서 `CI` 워크플로우 실행이 `prod`를 대상으로 성공(`success`)했는지 먼저 확인합니다. `develop`에서의 성공은 배포를 트리거하지 않습니다.
 - **Deploy는 실행됐는데 `build-and-push`가 스킵된 경우**: 연결된 CI 실행의 `conclusion`이 `success`가 아니었다는 뜻입니다. CI 로그를 확인하세요.
 - **EC2 배포 스텝에서 SSH 연결 실패**: `EC2_HOST`, `EC2_USERNAME`, `EC2_SSH_KEY` secret 값과 EC2 보안 그룹의 인바운드 규칙(22번 포트)을 확인합니다.
 - **Docker Hub push 실패**: `DOCKERHUB_TOKEN`이 만료되었거나 권한이 부족한 경우가 많습니다. Docker Hub Access Token을 재발급하세요.
