@@ -1,6 +1,9 @@
 spring:
   application:
     name: promsearch-image-worker
+  profiles:
+    # 프로필을 지정하지 않고 실행하면 local로 동작한다. dev/prod는 SPRING_PROFILES_ACTIVE로 명시한다.
+    default: local
   main:
     web-application-type: none
   datasource:

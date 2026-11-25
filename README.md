@@ -15,8 +15,21 @@
 ## 로컬 실행 방법
 
 ```bash
-./gradlew bootRun
+cp .env.example .env   # 값 채우기
+./gradlew bootRun      # 프로필 미지정 시 local
 ```
+
+### 프로필별 설정
+
+| 파일 | 용도 |
+| --- | --- |
+| `application.yaml` | 모든 환경 공통 설정과 운영 안전 기본값 |
+| `application-local.yaml` | 기본 프로필. 루트 `.env` 자동 로드, 로컬 PostgreSQL, Flyway·Swagger 활성화, SQL 로그 |
+| `application-dev.yaml` | 개발 서버. 프록시 헤더 해석, Swagger 기본 활성화(Basic Auth 필수), 앱 로그 DEBUG |
+| `application-prod.yaml` | 운영. 프록시 헤더 해석, Swagger 기본 비활성화, OpenAPI 서버 URL |
+
+dev/prod는 `SPRING_PROFILES_ACTIVE=dev|prod`로 지정합니다. 비밀값은 yaml에 넣지 않고 `.env`(로컬) 또는
+GitHub Secrets(배포)로만 주입합니다. Worker는 `application-worker.yaml` / `application-worker-local.yaml`을 사용합니다.
 
 정상 실행되면 아래 주소로 헬스체크 확인:
 ```

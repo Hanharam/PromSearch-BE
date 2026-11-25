@@ -1,0 +1,13 @@
+# 운영 환경. 비밀값은 GitHub Secrets → docker run -e로만 주입하고 이 파일에는 기본값만 둔다.
+server:
+  # 운영은 HTTPS를 프록시에서 종료하므로 X-Forwarded-* 헤더를 해석한다.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:FRAMEWORK}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLE:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLE:false}
+
+openapi:
+  server-url: ${OPENAPI_SERVER_URL:https://api.promsearch.kr}

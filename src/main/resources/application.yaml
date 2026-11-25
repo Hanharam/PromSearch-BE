@@ -16,6 +16,9 @@ server:
 spring:
   application:
     name: promsearch
+  profiles:
+    # 프로필을 지정하지 않고 실행하면 local로 동작한다. dev/prod는 SPRING_PROFILES_ACTIVE로 명시한다.
+    default: local
   cache:
     # 기본값은 비활성화해 Redis가 없는 로컬·테스트 환경에서도 애플리케이션이 동일하게 기동한다.
     # 인기 목록 캐시 성능 실험 또는 운영 적용 시 SPRING_CACHE_TYPE=redis로 명시적으로 활성화한다.
