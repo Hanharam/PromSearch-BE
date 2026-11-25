@@ -1,0 +1,14 @@
+# 로컬 개발 환경의 이미지 Worker 설정. spring.config.name=application-worker이므로 파일명은 application-worker-{profile}.yaml이다.
+spring:
+  config:
+    # ./gradlew :worker:bootRun은 worker 디렉터리에서 실행되므로 프로젝트 루트의 .env도 함께 찾는다.
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  datasource:
+    # API와 같은 로컬 DB를 사용해야 이미지 상태를 공유할 수 있다.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/promsearch}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+
+logging:
+  level:
+    com.promsearch: ${LOGGING_APP_LEVEL:DEBUG}

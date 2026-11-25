@@ -1,0 +1,15 @@
+# 개발 서버 환경. 비밀값은 배포 시 환경변수로만 주입하고 이 파일에는 기본값만 둔다.
+server:
+  # 개발 서버도 HTTPS를 프록시에서 종료하므로 X-Forwarded-* 헤더를 해석한다.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:FRAMEWORK}
+
+springdoc:
+  # dev에서 Swagger를 켜면 SWAGGER_AUTH_USERNAME/PASSWORD가 없을 때 기동에 실패한다.
+  api-docs:
+    enabled: ${SWAGGER_ENABLE:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLE:true}
+
+logging:
+  level:
+    com.promsearch: ${LOGGING_APP_LEVEL:DEBUG}

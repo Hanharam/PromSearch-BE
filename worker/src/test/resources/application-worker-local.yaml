@@ -1,0 +1,2 @@
+# 테스트 클래스패스에서 main의 application-worker-local.yaml을 가린다.
+# 기본 프로필(local)로 뜨는 Worker 테스트가 .env나 로컬 DB 설정을 읽지 않도록 비워 둔다.

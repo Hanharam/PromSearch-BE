@@ -1,0 +1,29 @@
+# 로컬 개발 환경. 공통 설정은 application.yaml에 두고 로컬에서만 달라지는 기본값만 덮어쓴다.
+spring:
+  config:
+    # 프로젝트 루트의 .env를 읽어 export 없이도 ${JWT_ACCESS_SECRET} 등의 값을 해석한다.
+    # 실제 OS 환경변수가 있으면 그 값이 우선한다.
+    import: optional:file:.env[.properties]
+  datasource:
+    # .env에서 읽은 값은 relaxed binding 대상이 아니므로 명시적으로 매핑한다.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/promsearch}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    properties:
+      hibernate:
+        format_sql: ${HIBERNATE_FORMAT_SQL:true}
+  flyway:
+    # 빈 로컬 DB에 마이그레이션을 바로 적용한다.
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLE:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLE:true}
+
+logging:
+  level:
+    com.promsearch: ${LOGGING_APP_LEVEL:DEBUG}
+    org.hibernate.SQL: ${LOGGING_HIBERNATE_SQL_LEVEL:DEBUG}

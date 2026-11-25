@@ -1,0 +1,2 @@
+# 테스트 클래스패스에서 main의 application-prod.yaml을 가린다.
+# @ActiveProfiles("prod") 테스트가 로컬 DB·Flyway 등 실제 환경 설정을 읽지 않고 H2 테스트 설정만 사용하도록 비워 둔다.
