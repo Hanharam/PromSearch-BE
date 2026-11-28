@@ -8,8 +8,10 @@ import com.promsearch.prompt.application.service.query.PromptQueryService;
 import com.promsearch.prompt.application.usecase.dto.HomePromptListInfo;
 import com.promsearch.prompt.application.usecase.dto.HomePromptListQuery;
 import com.promsearch.prompt.application.usecase.dto.HomePromptSort;
+import com.promsearch.prompt.application.usecase.dto.HomePromptViewerInteractionInfo;
 import com.promsearch.prompt.domain.enums.PromptOutputType;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +42,7 @@ class PromptQueryServiceTest {
                 )
         );
 
-        assertThat(homePromptReader.lastListQuery.viewerUserId()).isEqualTo(1L);
+        assertThat(homePromptReader.lastListQuery.viewerUserId()).isNull();
         assertThat(homePromptReader.lastListQuery.jobTagId()).isEqualTo(2L);
         assertThat(homePromptReader.lastListQuery.taskTagIds()).containsExactly(3L, 4L);
         assertThat(homePromptReader.lastListQuery.aiModelTagIds()).containsExactly(5L, 6L);
@@ -56,7 +58,7 @@ class PromptQueryServiceTest {
                 HomePromptListQuery.popular(1L, 0, 12)
         );
 
-        assertThat(homePromptReader.lastPopularQuery.viewerUserId()).isEqualTo(1L);
+        assertThat(homePromptReader.lastPopularQuery.viewerUserId()).isNull();
         assertThat(homePromptReader.lastPopularQuery.page()).isZero();
         assertThat(homePromptReader.lastPopularQuery.size()).isEqualTo(12);
         assertThat(result.prompts()).isEmpty();
@@ -118,6 +120,14 @@ class PromptQueryServiceTest {
         public HomePromptListInfo listJobPrompts(HomePromptListQuery query) {
             this.lastJobQuery = query;
             return emptyResult(query);
+        }
+
+        @Override
+        public Map<Long, HomePromptViewerInteractionInfo> listViewerInteractions(
+                Long viewerUserId,
+                List<Long> promptIds
+        ) {
+            return Map.of();
         }
 
         private HomePromptListInfo emptyResult(HomePromptListQuery query) {

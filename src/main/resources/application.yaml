@@ -21,9 +21,9 @@ spring:
     default: local
   cache:
     # 기본값은 비활성화해 Redis가 없는 로컬·테스트 환경에서도 애플리케이션이 동일하게 기동한다.
-    # 인기 목록 캐시 성능 실험 또는 운영 적용 시 SPRING_CACHE_TYPE=redis로 명시적으로 활성화한다.
+    # 홈 최신순·인기순 목록 캐시 성능 실험 또는 운영 적용 시 SPRING_CACHE_TYPE=redis로 명시적으로 활성화한다.
     type: ${SPRING_CACHE_TYPE:none}
-    cache-names: homePopularPrompts
+    cache-names: homePrompts
     redis:
       time-to-live: ${POPULAR_PROMPT_CACHE_TTL:60s}
       cache-null-values: false
