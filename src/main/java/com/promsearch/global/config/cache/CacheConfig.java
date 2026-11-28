@@ -33,6 +33,8 @@ public class CacheConfig {
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaults)
                 .withInitialCacheConfigurations(Map.of(HOME_PROMPTS_CACHE, homePrompts))
+                // put/evict를 트랜잭션 커밋 이후에 반영해 커밋 전 데이터가 캐시에 남지 않게 한다.
+                .transactionAware()
                 .build();
     }
 }
