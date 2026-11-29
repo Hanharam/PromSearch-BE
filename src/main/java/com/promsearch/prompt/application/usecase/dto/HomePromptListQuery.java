@@ -63,6 +63,8 @@ public record HomePromptListQuery(
 
     public static final int MAX_SIZE = 50;
     public static final int MAX_PAGE = 1_000;
+    /** 홈 목록이 보여주는 최대 결과 수. count와 OFFSET 모두 이 범위 안에서만 조회한다. */
+    public static final int MAX_RESULT_WINDOW = 1_000;
     public static final int MAX_FILTER_TAGS = 10;
     public static final int MAX_KEYWORD_LENGTH = 100;
 
