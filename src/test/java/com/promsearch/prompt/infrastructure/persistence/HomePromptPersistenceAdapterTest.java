@@ -123,6 +123,35 @@ class HomePromptPersistenceAdapterTest {
                 .containsExactly(jobTag.getId(), taskTag.getId(), aiModelTag.getId());
     }
 
+    @DisplayName("홈 목록은 앞쪽 1,000건까지만 세고 그 범위를 넘는 페이지는 빈 목록을 반환한다")
+    @Test
+    void listPromptsCapsResultWindow() {
+        Long authorId = saveUser("window@example.com", "작성자");
+        for (int i = 0; i <= HomePromptListQuery.MAX_RESULT_WINDOW; i++) {
+            savePrompt(authorId, "프롬프트 " + i, PromptVisibility.PUBLIC, List.of());
+        }
+        entityManager.flush();
+        entityManager.clear();
+
+        HomePromptListInfo first = homePromptPersistenceAdapter.listPrompts(latest(0, 12));
+        HomePromptListInfo boundary = homePromptPersistenceAdapter.listPrompts(latest(83, 12));
+        HomePromptListInfo beyond = homePromptPersistenceAdapter.listPrompts(latest(84, 12));
+
+        assertThat(first.totalElements()).isEqualTo(HomePromptListQuery.MAX_RESULT_WINDOW);
+        assertThat(first.prompts()).hasSize(12);
+        assertThat(first.hasNext()).isTrue();
+        assertThat(boundary.prompts()).hasSize(4);
+        assertThat(boundary.hasNext()).isFalse();
+        assertThat(beyond.prompts()).isEmpty();
+        assertThat(beyond.hasNext()).isFalse();
+    }
+
+    private static HomePromptListQuery latest(int page, int size) {
+        return HomePromptListQuery.filtered(
+                null, null, List.of(), List.of(), List.of(), null, HomePromptSort.LATEST, page, size
+        );
+    }
+
     @DisplayName("홈 필터 검색어는 LIKE 와일드카드 문자를 일반 문자로 검색한다")
     @Test
     void listPromptsEscapesKeywordWildcards() {

@@ -130,29 +130,48 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
          * ACTIVE 프롬프트는 생성 시 통계가 함께 만들어지므로 인기순에서는 inner join을 사용합니다.
          * 이렇게 해야 PostgreSQL이 like_count 인덱스에서 상위 행부터 읽고 LIMIT에서 일찍 멈출 수 있습니다.
          */
-        TypedQuery<Object[]> contentQuery = entityManager.createQuery(
-                CARD_SELECT + fromClause + PUBLIC_HOME_FILTER + filters + orderBy(query.sort()),
-                Object[].class
-        );
-        applyParameters(contentQuery, query);
+        /*
+         * 홈 목록은 앞쪽 MAX_RESULT_WINDOW건까지만 보여줍니다.
+         * 범위를 넘는 페이지는 목록 쿼리를 실행하지 않아 깊은 OFFSET 스캔을 막고,
+         * 범위 끝에 걸친 페이지는 남은 개수만 조회합니다.
+         */
+        int offset = toOffset(query.page(), query.size());
+        int remaining = HomePromptListQuery.MAX_RESULT_WINDOW - offset;
+        List<PromptCardRow> rows = List.of();
+        if (remaining > 0) {
+            TypedQuery<Object[]> contentQuery = entityManager.createQuery(
+                    CARD_SELECT + fromClause + PUBLIC_HOME_FILTER + filters + orderBy(query.sort()),
+                    Object[].class
+            );
+            applyParameters(contentQuery, query);
+            rows = contentQuery
+                    .setFirstResult(offset)
+                    .setMaxResults(Math.min(query.size(), remaining))
+                    .getResultList()
+                    .stream()
+                    .map(PromptCardRow::from)
+                    .toList();
+        }
 
-        List<PromptCardRow> rows = contentQuery
-                .setFirstResult(toOffset(query.page(), query.size()))
-                .setMaxResults(query.size())
-                .getResultList()
-                .stream()
-                .map(PromptCardRow::from)
-                .toList();
+        return toListInfo(rows, query, countUpToResultWindow(query, filters));
+    }
 
+    /*
+     * count(*)는 조건에 맞는 행을 끝까지 세야 해서 흔한 태그일수록 비용이 커집니다.
+     * 화면은 MAX_RESULT_WINDOW건까지만 페이지를 보여주므로 ID를 그 개수까지만 읽고 멈춥니다.
+     */
+    private long countUpToResultWindow(HomePromptListQuery query, String filters) {
         TypedQuery<Long> countQuery = entityManager.createQuery("""
-                        select count(p.id)
+                        select p.id
                         from PostJpaEntity p,
                              UserJpaEntity u
                         where
                         """ + PUBLIC_HOME_FILTER + filters, Long.class);
         applyParameters(countQuery, query);
-
-        return toListInfo(rows, query, countQuery.getSingleResult());
+        return countQuery
+                .setMaxResults(HomePromptListQuery.MAX_RESULT_WINDOW)
+                .getResultList()
+                .size();
     }
 
     private String buildFilters(HomePromptListQuery query) {
