@@ -15,7 +15,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 @Configuration(proxyBeanMethods = false)
 public class CacheConfig {
 
-    private static final String HOME_POPULAR_PROMPTS_CACHE = "homePopularPrompts";
+    private static final String HOME_PROMPTS_CACHE = "homePrompts";
 
     @Bean
     @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis")
@@ -27,12 +27,14 @@ public class CacheConfig {
         RedisCacheConfiguration defaults = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(defaultTtl)
                 .disableCachingNullValues();
-        RedisCacheConfiguration popularPrompts = defaults
+        RedisCacheConfiguration homePrompts = defaults
                 .entryTtl(new JitterTtlFunction(defaultTtl, ttlJitter));
 
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaults)
-                .withInitialCacheConfigurations(Map.of(HOME_POPULAR_PROMPTS_CACHE, popularPrompts))
+                .withInitialCacheConfigurations(Map.of(HOME_PROMPTS_CACHE, homePrompts))
+                // put/evict를 트랜잭션 커밋 이후에 반영해 커밋 전 데이터가 캐시에 남지 않게 한다.
+                .transactionAware()
                 .build();
     }
 }

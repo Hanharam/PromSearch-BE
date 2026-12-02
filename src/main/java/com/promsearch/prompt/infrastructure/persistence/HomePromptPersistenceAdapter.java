@@ -32,12 +32,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class HomePromptPersistenceAdapter implements HomePromptReader {
 
+    public static final String HOME_PROMPTS_CACHE = "homePrompts";
     private static final char LIKE_ESCAPE = '\\';
 
     /*
@@ -78,12 +80,26 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
     private final PresignPromptImageDownloadPort presignPromptImageDownloadPort;
     private final ProfileImageDeliveryPort profileImageDeliveryPort;
 
+    /*
+     * 필터 없는 최신순·인기순 공통 목록은 비회원 기준 결과만 캐시합니다.
+     * 개인화 필드(liked/bookmarked)는 application 서비스가 listViewerInteractions로 따로 채웁니다.
+     */
     @Override
+    @Cacheable(
+            cacheNames = HOME_PROMPTS_CACHE,
+            key = "'v2:' + #query.sort() + ':' + #query.page() + ':' + #query.size()",
+            condition = "#query.viewerUserId() == null && #query.isUnfiltered()"
+    )
     public HomePromptListInfo listPrompts(HomePromptListQuery query) {
         return listByQuery(query);
     }
 
     @Override
+    @Cacheable(
+            cacheNames = HOME_PROMPTS_CACHE,
+            key = "'v2:' + #query.sort() + ':' + #query.page() + ':' + #query.size()",
+            condition = "#query.viewerUserId() == null && #query.isUnfiltered()"
+    )
     public HomePromptListInfo listPopularPrompts(HomePromptListQuery query) {
         return listByQuery(query);
     }
@@ -210,10 +226,12 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
         if (sort == HomePromptSort.POPULAR) {
             /*
              * 5주차 회의록 기준 인기 정렬은 북마크가 아니라 좋아요 수입니다.
-             * createdAt과 id를 보조 정렬로 둬 같은 좋아요 수에서도 페이지 결과가 흔들리지 않게 합니다.
+             * 보조 정렬을 통계 테이블 컬럼(생성 시각, post_id)으로 둬 ORDER BY 전체가
+             * idx_post_statistics_popular(like_count, created_at, post_id) 순서와 같아지게 합니다.
+             * 통계 행은 게시글과 같은 트랜잭션에서 생성되므로 생성 시각 순서는 게시글과 같습니다.
              */
             return """
-                    order by s.likeCount desc, p.createdAt desc, p.id desc
+                    order by s.likeCount desc, s.createdAt desc, s.postId desc
                     """;
         }
         return """
@@ -266,7 +284,7 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
          */
         Map<Long, String> thumbnailImages = findThumbnailImages(promptIds);
         Map<Long, List<HomePromptTagInfo>> tags = findTags(promptIds);
-        Map<Long, HomePromptViewerInteractionInfo> interactions = findViewerInteractions(query.viewerUserId(), promptIds);
+        Map<Long, HomePromptViewerInteractionInfo> interactions = listViewerInteractions(query.viewerUserId(), promptIds);
 
         List<HomePromptSummaryInfo> prompts = rows.stream()
                 .map(row -> toSummaryInfo(row, thumbnailImages, tags, interactions))
@@ -390,7 +408,8 @@ public class HomePromptPersistenceAdapter implements HomePromptReader {
         return tags;
     }
 
-    private Map<Long, HomePromptViewerInteractionInfo> findViewerInteractions(Long viewerUserId, List<Long> promptIds) {
+    @Override
+    public Map<Long, HomePromptViewerInteractionInfo> listViewerInteractions(Long viewerUserId, List<Long> promptIds) {
         if (viewerUserId == null || promptIds.isEmpty()) {
             return Map.of();
         }

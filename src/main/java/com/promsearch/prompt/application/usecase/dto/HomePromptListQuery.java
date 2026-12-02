@@ -125,6 +125,22 @@ public record HomePromptListQuery(
         return keyword != null;
     }
 
+    /** 필터·검색어 없이 정렬과 페이지만 지정한 홈 공통 목록인지 확인 */
+    public boolean isUnfiltered() {
+        return jobTagId == null
+                && taskTagIds.isEmpty()
+                && aiModelTagIds.isEmpty()
+                && outputTypes.isEmpty()
+                && keyword == null;
+    }
+
+    /** 모든 사용자에게 같은 결과를 공유하도록 개인화 기준(viewer)을 뺀 조회 조건 */
+    public HomePromptListQuery withoutViewer() {
+        return new HomePromptListQuery(
+                null, jobTagId, taskTagIds, aiModelTagIds, outputTypes, keyword, sort, page, size
+        );
+    }
+
     private static List<Long> normalizeTagIds(List<Long> tagIds, String fieldName) {
         if (tagIds == null || tagIds.isEmpty()) {
             return List.of();

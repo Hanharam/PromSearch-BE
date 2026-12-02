@@ -41,6 +41,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,7 +69,13 @@ public class PromptCommandService implements
     private final PromoteUserGradePort promoteUserGradePort;
     private final DeletePromptPort deletePromptPort;
 
+    /*
+     * 새 글이 최신순 첫 화면에 바로 보이도록 최신순 1페이지(홈 기본 size 12) 캐시만 지웁니다.
+     * 키 형식은 HomePromptPersistenceAdapter의 @Cacheable key와 같아야 합니다.
+     * 삭제는 transactionAware 캐시 매니저가 커밋 이후로 미뤄, 커밋 전 조회가 옛 목록을 다시 캐시하지 않게 합니다.
+     */
     @Override
+    @CacheEvict(cacheNames = "homePrompts", key = "'v2:LATEST:0:12'")
     public PromptCommandInfo create(CreatePromptCommand command) {
         validateCommand(command);
         loadPromptAuthorPort.validateActive(command.userId());

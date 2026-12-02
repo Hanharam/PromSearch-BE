@@ -19,4 +19,11 @@ public record HomePromptSummaryInfo(
         List<HomePromptTagInfo> tags,
         Instant createdAt
 ) implements Serializable {
+
+    public HomePromptSummaryInfo withViewerInteraction(HomePromptViewerInteractionInfo interaction) {
+        return new HomePromptSummaryInfo(
+                promptId, title, thumbnailImageUrl, outputType, contentType, pricePoint,
+                author, statistics, interaction, tags, createdAt
+        );
+    }
 }

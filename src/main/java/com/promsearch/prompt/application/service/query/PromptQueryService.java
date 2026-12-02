@@ -8,12 +8,15 @@ import com.promsearch.prompt.application.usecase.ListHomePromptsUseCase;
 import com.promsearch.prompt.application.usecase.ListMyPromptsUseCase;
 import com.promsearch.prompt.application.usecase.dto.HomePromptListInfo;
 import com.promsearch.prompt.application.usecase.dto.HomePromptListQuery;
+import com.promsearch.prompt.application.usecase.dto.HomePromptSummaryInfo;
+import com.promsearch.prompt.application.usecase.dto.HomePromptViewerInteractionInfo;
 import com.promsearch.prompt.application.usecase.dto.ListMyPromptsQuery;
 import com.promsearch.prompt.application.usecase.dto.MyPromptPageInfo;
 import com.promsearch.prompt.application.usecase.dto.MyPromptSummaryInfo;
 import com.promsearch.prompt.application.usecase.dto.PromptInsightInfo;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,22 +39,16 @@ public class PromptQueryService implements ListHomePromptsUseCase, ListMyPrompts
          * 홈 필터 목록은 직군, 태스크, AI 모델, 결과물 타입, 검색어가 한 번에 조합됩니다.
          * application 계층은 조건 객체만 전달하고, 실제 JPQL 조합은 infrastructure 어댑터가 담당합니다.
          */
-        return homePromptReader.listPrompts(query);
+        return withViewerInteractions(homePromptReader.listPrompts(query.withoutViewer()), query.viewerUserId());
     }
 
     @Override
-    @Cacheable(
-            cacheNames = "homePopularPrompts",
-            key = "'v1:' + #query.page() + ':' + #query.size()",
-            condition = "#query.viewerUserId() == null"
-    )
     public HomePromptListInfo listPopularPrompts(HomePromptListQuery query) {
         /*
-         * 5주차 회의록 기준으로 인기 목록은 북마크가 아니라 좋아요 기반 정렬입니다.
-         * 실제 정렬 조건은 조회 성능과 페이지네이션 안정성을 위해 persistence adapter에서 고정합니다.
-         * 비회원 응답만 캐시해 사용자별 liked/bookmarked 정보가 다른 사용자에게 재사용되지 않게 합니다.
+         * 인기 목록은 비회원 기준 공통 결과를 캐시해 회원·비회원이 함께 사용하고,
+         * 사용자별 liked/bookmarked만 현재 페이지 ID로 따로 조회해 덧입힙니다.
          */
-        return homePromptReader.listPopularPrompts(query);
+        return withViewerInteractions(homePromptReader.listPopularPrompts(query.withoutViewer()), query.viewerUserId());
     }
 
     @Override
@@ -60,7 +57,7 @@ public class PromptQueryService implements ListHomePromptsUseCase, ListMyPrompts
          * 직군별 목록도 같은 홈 카드 응답을 사용하지만 정렬/필터 기준은 다릅니다.
          * 이 차이는 persistence adapter에서 query.jobTagId() 조건으로 분기합니다.
          */
-        return homePromptReader.listJobPrompts(query);
+        return withViewerInteractions(homePromptReader.listJobPrompts(query.withoutViewer()), query.viewerUserId());
     }
 
     @Override
@@ -82,5 +79,19 @@ public class PromptQueryService implements ListHomePromptsUseCase, ListMyPrompts
     @Override
     public PromptInsightInfo getMyPromptInsights(Long userId) {
         return PromptInsightInfo.from(loadPromptPort.sumInsightsByUserId(userId));
+    }
+
+    private HomePromptListInfo withViewerInteractions(HomePromptListInfo shared, Long viewerUserId) {
+        if (viewerUserId == null || shared.prompts().isEmpty()) {
+            return shared;
+        }
+        List<Long> promptIds = shared.prompts().stream().map(HomePromptSummaryInfo::promptId).toList();
+        Map<Long, HomePromptViewerInteractionInfo> interactions =
+                homePromptReader.listViewerInteractions(viewerUserId, promptIds);
+        List<HomePromptSummaryInfo> prompts = shared.prompts().stream()
+                .map(prompt -> prompt.withViewerInteraction(
+                        interactions.getOrDefault(prompt.promptId(), HomePromptViewerInteractionInfo.none())))
+                .toList();
+        return new HomePromptListInfo(prompts, shared.page(), shared.size(), shared.totalElements(), shared.hasNext());
     }
 }
