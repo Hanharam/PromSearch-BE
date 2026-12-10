@@ -1,0 +1,98 @@
+name: AI Review
+
+# 맥락 없는 리뷰: 작성 과정을 모르는 Claude가 diff와 레포 규칙(CLAUDE.md, REVIEW.md)만 보고 리뷰한다.
+# 맥락 있는 리뷰(의도 점검)는 로컬 pre-pr skill이 맡는다.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    paths-ignore:
+      - '**.md'
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Claude review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --permission-mode default
+            --max-turns 40
+            --allowedTools "Read,Grep,Glob,Write,Bash(gh pr diff:*),Bash(gh pr view:*)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR: ${{ github.event.pull_request.number }}
+            HEAD: ${{ github.event.pull_request.head.sha }}
+
+            너는 이 PR의 작성 과정을 모르는 리뷰어다. 코드 자체로만 판단한다. 한국어로 쓴다.
+
+            1. `CLAUDE.md`와 `REVIEW.md`를 읽는다. 심각도(P0/P1/P2), "반드시 볼 것", "지적하지 말 것"이 기준이다.
+            2. `gh pr diff ${{ github.event.pull_request.number }}`로 diff를 읽고, 필요하면 레포의 관련 파일을 열어 호출부·트랜잭션 경계를 확인한다.
+               PR 본문의 설명은 참고만 하고 근거로 삼지 않는다.
+            3. 변경 파일에 `auth/`, `global/security/`, `global/config/`, `commerce/`, `admin/`, 프롬프트 본문을 담는 응답 DTO,
+               `application*.yaml`, `db/migration/`, `.github/workflows/`, `Dockerfile`이 있으면 보안 관점(인가 누락, 유료 본문 노출,
+               민감정보 로깅, 비밀값, 주입)으로 한 번 더 본다.
+            4. `gh pr view ${{ github.event.pull_request.number }} --comments`로 이전 AI 리뷰와 작성자 답글을 읽는다.
+               작성자가 사유를 단 항목은 P3(소명됨)로 표시하고 다시 지적하지 않는다. 이미 고쳐진 항목은 "해결됨"으로 표시한다.
+            5. diff가 건드리지 않은 기존 코드 문제는 "범위 밖"에만 적는다. 확신이 낮아 P0~P2로 매기기 어려운 의심은 표에 넣지 말고 "사람이 볼 것"으로 넘긴다.
+            6. "사람이 볼 것"을 만든다. 사람이 이 목록 하나만 보면 되게 한다.
+               - [작성자]: PR 본문 "리뷰 중점사항"의 항목을 그대로 옮긴다(작성자가 의도를 알고 남긴 것).
+               - [리뷰어]: `REVIEW.md` "사람이 직접 봐야 하는 것" 중 이 diff에 해당하는 것(결제·인증·배포 설정 변경, 새 공통 패턴 등),
+                 확신이 낮은 의심, 작성자 소명(P3) 중 사유를 사람이 확인해야 하는 것. 작성자 항목과 겹치면 합친다.
+
+            결과를 `ai-review.md` 파일에 아래 형식으로 쓴다(Write 도구). PR에 직접 코멘트하지 않는다.
+            미해결 P0/P1이 있을 때만 제목 아래에 `<!-- verdict: block -->` 줄과 `**머지 차단: 미해결 P0/P1 n건**` 줄을 넣는다.
+
+            <!-- ai-review -->
+            ## AI 리뷰 (맥락 없음 · ${{ github.event.pull_request.head.sha }})
+            | 등급 | 위치 | 내용 | 제안 |
+            |---|---|---|---|
+            | P1 | path/File.java:42 | ... | ... |
+            (지적이 없으면 표 대신 "지적 없음")
+            ### 사람이 볼 것
+            - [ ] [작성자] ...
+            - [ ] [리뷰어] path/File.java — 무엇을, 왜 사람이 판단해야 하는지
+            (둘 다 없으면 "없음 — 자동 검사로 충분")
+            **보안 관점**: 수행함/해당 없음 + 한 줄 요약
+            **소명됨(P3)·해결됨**: ...
+            **범위 밖(기존 코드)**: ...
+
+      - name: Post or update review comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ ! -s ai-review.md ]; then
+            echo "리뷰 결과 파일이 없습니다." >&2
+            exit 1
+          fi
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+                 -q '.[] | select(.body | startswith("<!-- ai-review -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@ai-review.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file ai-review.md
+          fi
+          if grep -q '<!-- verdict: block -->' ai-review.md; then
+            echo "미해결 P0/P1이 있습니다. PR 코멘트를 확인하세요." >&2
+            exit 1
+          fi
